@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#8fd3ff" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Tim’s Adventure" />
+    <!-- Relative paths, so these also work when the game is served from a sub-folder. -->
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- The loading card's font (Baloo 2, as the game's own styles ask for it), fetched from the
+         first moment: the card's words wait for it, and on a slow phone the game's script then holds
+         the page up for seconds, so the sooner it is here the sooner the words show. -->
+    <link
+      rel="preload"
+      href="/tims-adventure/assets/baloo-2-latin-800-normal-BbF3Etk1.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <title>Tim’s Adventure</title>
+    <!--
+      The loading card, painted with the very first frame of the page, before any script has
+      arrived. Its look follows the one src/main.ts would make (which uses this one when it is
+      here) and it comes down on the game's first frame. Only plain values here: the game's own
+      styles are not loaded yet. The bar follows the 'island-progress' events the island builder
+      sends (src/world/map-builder.ts).
+    -->
+    <style>#boot-loading{z-index:90;pointer-events:none;background:#8fd3ff;place-items:center;transition:opacity .22s ease-out;display:grid;position:fixed;inset:0}#boot-loading .boot-card{box-sizing:border-box;color:#3f2f23;text-align:center;zoom:var(--ui-scale,1);background:#fff8e7;border-radius:28px;justify-items:center;gap:10px;min-width:min(330px,100% - 32px);max-width:calc(100% - 32px);padding:22px 30px 18px;font-family:"Baloo 2",Nunito Variable,Nunito,system-ui,-apple-system,Segoe UI,sans-serif;font-size:20px;font-weight:800;line-height:1.2;display:grid;box-shadow:0 4px #5b463629,0 10px 22px #5b463629}#boot-loading svg{animation:.7s ease-in-out infinite alternate boot-bob;display:block;overflow:visible}#boot-loading .boot-bar{background:#f7ebcc;border-radius:4px;width:132px;height:8px;overflow:hidden}#boot-loading .boot-bar i{transform-origin:0;will-change:transform;background:#7ac74f;border-radius:4px;height:100%;transition:transform .3s ease-out;display:block;transform:scaleX(.05)}#boot-loading .boot-words{opacity:0;transition:opacity .18s ease-out;animation:.18s ease-out 1.5s both boot-words-in}#boot-loading.has-font .boot-words{opacity:1;animation:none}@keyframes boot-words-in{0%{opacity:0}to{opacity:1}}@keyframes boot-bob{0%{transform:translateY(3px)}to{transform:translateY(-5px)}}@media (prefers-reduced-motion:reduce){#boot-loading svg{animation:none}#boot-loading .boot-bar i{transition:none}}</style>
+    <script type="module" crossorigin src="/tims-adventure/assets/index-Dvm32kDB.js"></script>
+    <link rel="stylesheet" crossorigin href="/tims-adventure/assets/index-DenokP0q.css">
+  </head>
+  <body>
+    <canvas id="game" aria-label="Tim’s Adventure"></canvas>
+    <div id="ui"></div>
+    <div id="boot-loading" role="status">
+      <div class="boot-card">
+        <svg viewBox="-38 -4 76 92" width="60" height="73" aria-hidden="true">
+          <g stroke="#5b4636" stroke-width="5" stroke-linejoin="round">
+            <ellipse fill="#e8d6a8" cx="0" cy="72" rx="31" ry="11.5" />
+            <ellipse fill="#f7ebcc" cx="3" cy="53" rx="22" ry="9.5" />
+            <ellipse fill="#fff8e7" cx="-2" cy="36" rx="14" ry="8" />
+            <path fill="#7ac74f" d="M-1 28C-5 12 6 1 25 2c2 16-9 27-26 26z" />
+          </g>
+          <path fill="none" stroke="#4f9d3a" stroke-width="3.5" stroke-linecap="round" d="M3 24C8 17 13 12 18 8" />
+        </svg>
+        <span class="boot-words">Getting the island ready…</span>
+        <div class="boot-bar" aria-hidden="true"><i id="boot-loading-bar"></i></div>
+      </div>
+    </div>
+    <script>
+      // Building the island fills the first part of the bar ('island-progress', 0..1). The rest is
+      // what comes after it (src/main.ts sends 'boot-progress' { share, ms }): the game's own
+      // pieces, then the first picture, whose shaders can hold the page up for seconds on a slow
+      // phone. For that last stretch the bar creeps on slowly, on the compositor, so it keeps
+      // moving while the page itself is busy and never sits full while she waits.
+      (function () {
+        var shown = 0.05;
+        var calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+        function setBar(share, ms) {
+          var bar = document.getElementById('boot-loading-bar');
+          share = Math.max(0.05, Math.min(1, Number(share) || 0));
+          if (!bar || share <= shown) return;
+          shown = share;
+          bar.style.transition = calm ? 'none' : 'transform ' + (ms || 300) + 'ms ' + (ms > 1000 ? 'cubic-bezier(0.2, 0.6, 0.3, 1)' : 'ease-out');
+          bar.style.transform = 'scaleX(' + share + ')';
+        }
+        addEventListener('island-progress', function (event) {
+          setBar(0.05 + 0.65 * (Number(event.detail) || 0));
+        });
+        addEventListener('boot-progress', function (event) {
+          var detail = event.detail || {};
+          setBar(detail.share, detail.ms);
+        });
+
+        // Show the words once the game's font (Baloo 2, from the game's own styles) has arrived,
+        // or after a short wait in the stand-in font: one look from start to end either way.
+        // Looked for just before every frame is painted (and the moment a font finishes loading),
+        // not on a timer: the game's script holds the page up for seconds on a slow phone, and a
+        // timer that missed the one frame before that went by left the card wordless all the
+        // while. (Should no frame come at all, .boot-words shows itself after WORDS_CAP_MS: see
+        // its animation above.)
+        var card = document.getElementById('boot-loading');
+        var started = performance.now();
+        var WORDS_CAP_MS = 1500;
+        function fontArrived() {
+          var arrived = false;
+          try {
+            document.fonts.forEach(function (face) {
+              if (/Baloo 2/.test(face.family) && String(face.weight) === '800' && face.status === 'loaded') arrived = true;
+            });
+          } catch (e) {
+            arrived = true;
+          }
+          return arrived;
+        }
+        function showWords() {
+          if (!card || card.classList.contains('has-font')) return true;
+          if (!fontArrived() && performance.now() - started < WORDS_CAP_MS) return false;
+          card.classList.add('has-font');
+          return true;
+        }
+        if (card) {
+          (function eachFrame() {
+            if (!showWords()) requestAnimationFrame(eachFrame);
+          })();
+          try {
+            document.fonts.addEventListener('loadingdone', showWords);
+          } catch (e) {}
+          // A tab in the background paints no frames: the cap still comes.
+          setTimeout(showWords, WORDS_CAP_MS + 20);
+        }
+      })();
+    </script>
+  </body>
+</html>
